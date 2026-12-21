@@ -1,3 +1,4 @@
+let username = null;
 const $ = (id) => document.getElementById(id);
 const destination = $("destination"),
   suggestions = $("suggestions"),
@@ -16,9 +17,13 @@ try {
     trips = data.trips;
   }
 } catch {}
+let guestTrips = trips;
 function persist() {
   try {
-    localStorage.setItem("roamly-v1", JSON.stringify({ bookmarks, trips }));
+    localStorage.setItem(
+      "roamly-v1",
+      JSON.stringify({ bookmarks, trips: username ? guestTrips : trips }),
+    );
   } catch {
     alert(
       "Browser storage is unavailable. Changes will last only for this visit.",
@@ -135,6 +140,7 @@ $("next").onclick = () => scrollCards(1);
 $("prev").onclick = () => scrollCards(-1);
 function show(title, ...nodes) {
   $("heading").textContent = title;
+  content.querySelector(".mapBox")?.cleanup?.();
   content.replaceChildren(...nodes);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -163,7 +169,7 @@ $("help").onclick = () =>
     node("h3", "3. Keep your favorites"),
     node(
       "p",
-      "Bookmark places or save an itinerary to My trips on this browser. Select a stop for directions or print your plan to PDF.",
+      "Open My trips to sign in and save plans across devices. Bookmarks stay on this browser. Select a stop for directions or print your plan to PDF.",
     ),
   );
 function summary(p) {
@@ -180,7 +186,7 @@ function library() {
       ...trips.map((p) =>
         button(
           p.destination + " · " + summary(p),
-          () => itinerary(p),
+          () => itinerary({ ...p }),
           "row",
           "calendar-days",
         ),
@@ -197,7 +203,7 @@ function library() {
     nodes.push(
       node(
         "p",
-        "Your saved itineraries and bookmarked destinations will appear here on this browser.",
+        "Your saved itineraries and bookmarked destinations will appear here. Bookmarks stay on this browser.",
       ),
       button(
         "Explore destinations",
@@ -209,7 +215,16 @@ function library() {
         "compass",
       ),
     );
-  show("My trips", ...nodes);
+  show(
+    "My trips",
+    button(
+      username ? "Sign out · " + username : "Sign in or create account",
+      username ? logout : () => signIn(),
+      "row",
+      "user",
+    ),
+    ...nodes,
+  );
 }
 $("saved").onclick = library;
 function itinerary(p) {
@@ -218,9 +233,29 @@ function itinerary(p) {
   actions.append(
     button(
       saved ? "Remove from trips" : "Save trip",
-      () => {
+      async (event) => {
+        if (!saved && !budget.querySelector("input").reportValidity()) return;
+        if (username) {
+          const btn = event.currentTarget;
+          btn.disabled = true;
+          try {
+            const data = await account(
+              saved ? "/trips/" + p.id : "/trips",
+              saved ? "DELETE" : "PUT",
+              saved ? undefined : p,
+            );
+            trips = data.trips;
+            if (btn.isConnected && dialog.open) itinerary(p);
+          } catch (e) {
+            alert(e.message);
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
         if (saved) trips = trips.filter((t) => t.id !== p.id);
-        else trips.unshift(p);
+        else trips.unshift({ ...p });
+        guestTrips = trips;
         persist();
         itinerary(p);
       },
@@ -245,13 +280,40 @@ function itinerary(p) {
     }
     return article;
   });
+  const mapBox = node("section", "", "mapBox");
+  const budget = budgetPanel(p);
+  if (saved)
+    actions.append(
+      button(
+        "Update budget",
+        async () => {
+          if (!budget.querySelector("input").reportValidity()) return;
+          try {
+            if (username) trips = (await account("/trips", "PUT", p)).trips;
+            else {
+              trips = trips.map((t) => (t.id === p.id ? p : t));
+              guestTrips = trips;
+              persist();
+            }
+            library();
+          } catch (e) {
+            alert(e.message);
+          }
+        },
+        "",
+        "wallet",
+      ),
+    );
   show(
     p.destination,
     node("div", summary(p) + " · " + p.source, "meta"),
     actions,
+    mapBox,
+    budget,
     ...days,
     node("p", "Check opening times and reservations before you go."),
   );
+  addMap(p, mapBox);
 }
 form.onsubmit = async (e) => {
   e.preventDefault();
@@ -284,6 +346,20 @@ form.onsubmit = async (e) => {
   }
 };
 renderIcons();
+$("saved").disabled = true;
+account()
+  .then((data) => {
+    if (data.username) {
+      username = data.username;
+      trips = data.trips;
+    }
+  })
+  .catch(() => {
+    $("error").textContent = "Accounts unavailable. Using guest mode.";
+  })
+  .finally(() => {
+    $("saved").disabled = false;
+  });
 fetch("/api/places")
   .then((response) => response.json())
   .then((data) => {
@@ -299,3 +375,81 @@ fetch("/api/places")
   .catch(() => {
     $("error").textContent = "Could not load destinations. Please refresh.";
   });
+
+async function account(path = "", method = "GET", body) {
+  const response = await fetch("/api/account" + path, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Roamly": "1",
+      "X-Account": username || "",
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "Please try again.");
+  return data;
+}
+function signIn(register = false) {
+  const fields = node("form", "", "auth");
+  const user = node("input"),
+    password = node("input");
+  user.placeholder = "Username";
+  user.autocomplete = "username";
+  password.type = "password";
+  password.placeholder = "Password";
+  password.autocomplete = register ? "new-password" : "current-password";
+  for (const el of [user, password]) {
+    el.required = true;
+    el.setAttribute("aria-label", el.placeholder);
+  }
+  const error = node("p");
+  error.setAttribute("role", "alert");
+  const submit = node(
+    "button",
+    register ? "Create account" : "Sign in",
+    "primary",
+  );
+  fields.append(
+    user,
+    password,
+    error,
+    submit,
+    button(register ? "Already registered? Sign in" : "Create an account", () =>
+      signIn(!register),
+    ),
+  );
+  fields.onsubmit = async (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    try {
+      const data = await account(register ? "/register" : "/login", "POST", {
+        username: user.value,
+        password: password.value,
+      });
+      username = data.username;
+      trips = data.trips;
+      library();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  show(
+    register ? "Create account" : "Sign in",
+    node(
+      "p",
+      "Use 3–30 letters, digits or underscores and a password of at least 10 characters. Guest trips stay on this browser.",
+    ),
+    fields,
+  );
+}
+async function logout() {
+  try {
+    await account("/logout", "POST");
+    location.reload();
+  } catch (e) {
+    alert(e.message);
+  }
+}

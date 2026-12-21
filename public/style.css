@@ -633,3 +633,78 @@ article {
     padding-left: 24px;
   }
 }
+.auth {
+  display: flex;
+  flex-direction: column;
+  box-shadow: none;
+  align-items: stretch;
+  gap: 14px;
+  padding: 20px 0;
+}
+.auth input,
+.budget input {
+  border: 1px solid #adbac5;
+  padding: 12px;
+  border-radius: 10px;
+  color: #152c38;
+  font-size: 16px;
+}
+.map {
+  height: 225px;
+  border-radius: 16px;
+  isolation: isolate;
+}
+.map a {
+  display: inline;
+}
+.pin {
+  background: #173c43;
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: bold 15px DM;
+  box-shadow: 0 2px 7px #0004;
+}
+.budget {
+  background: #edf6f5;
+  padding: 16px;
+  border-radius: 16px;
+  margin: 18px 0;
+}
+.budget label,
+.budget div div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.budget input {
+  width: 110px;
+  background: white;
+}
+.budget strong {
+  display: block;
+  color: #175452;
+  margin: 12px 0;
+}
+small {
+  display: block;
+  color: #536672;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+@media print {
+  .mapBox {
+    display: none;
+  }
+  .budget {
+    break-inside: avoid;
+  }
+}
+.map .pin {
+  display: grid;
+  place-items: center;
+}

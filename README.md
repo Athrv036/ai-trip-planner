@@ -6,7 +6,7 @@ Plan a one-to-five-day trip, open each stop in Google Maps, and keep a printable
 
 ## Run locally
 
-Use Node.js 22 or later and npm.
+Use Node.js 22.13 or later and npm.
 
 ```sh
 git clone --branch portfolio-refresh https://github.com/Athrv036/ai-trip-planner.git
@@ -22,7 +22,15 @@ Open [localhost:3000](http://localhost:3000). Pick **Kyoto**, select **4 days**,
 - **Curated guides** cover Bali, Kyoto, New York, Paris, Santorini and Tokyo. Each has five days with three stops per day. A shorter trip uses the first days of the guide. Group size appears in the summary.
 - **AI planning** supports other destinations and asks GPT-4.1 mini to tailor suggestions to the group. To enable it, set `OPENAI_API_KEY` on the server using [.env.example](.env.example) as a template and restart. Requests send destination, duration and traveler count to OpenAI and may incur charges.
 - **Failure handling** validates model output against a Zod schema with the requested day count. A timeout, invalid result or provider error returns a labeled curated guide when available. Other destinations receive a retry message.
-- **Storage** uses browser localStorage for bookmarks and trips. Clearing site data removes them. Plans do not sync across devices. Maps links open a search for the suggested stop. Confirm opening hours and availability before travel.
+- **Storage** uses browser localStorage for bookmarks and trips. Clearing site data removes them. For synced trips, open **My trips → Sign in or create account** before saving. Account trips are stored in SQLite. Guest trips and bookmarks stay local. Maps links open a search for the suggested stop. Confirm opening hours and availability before travel.
+
+## Try the planner
+
+![Kyoto itinerary with a daily map and group budget](docs/itinerary.png)
+
+- Select a numbered Leaflet marker to jump to a day. OpenStreetMap supplies tiles. Markers represent approximate area centers. AI-generated coordinates can be inaccurate.
+- Change the group budget in USD. The planner compares up to 81 combinations of lodging, meals, transport and activity tiers. It maximizes a comfort score (0, 3 or 4 per tier), breaks ties by lower cost and reports a shortfall if the minimum exceeds the cap. Costs use illustrative destination multipliers and exclude flights. The estimate does not change the stops or fetch live prices.
+- To test a real AI request after configuring the server key, run `npm run verify:live`. It requests Lisbon, which has no fallback, and checks for one structured AI day. This uses provider credits.
 
 ## Architecture
 
@@ -30,6 +38,9 @@ The browser renders the interface with HTML, CSS and JavaScript. Express serves 
 
 | Endpoint | Purpose |
 | --- | --- |
+| `GET /api/account` | Current session and saved trips |
+| `POST /api/account/{register,login,logout}` | Manage a cookie session |
+| `PUT /api/account/trips`, `DELETE /api/account/trips/:id` | Save or remove an owned trip |
 | `GET /api/places` | List featured destinations and AI availability |
 | `POST /api/plan` | Validate trip details and return a source label and daily activities |
 
@@ -41,7 +52,7 @@ curl http://localhost:3000/api/plan \
 
 ## Verification
 
-Run `npm test` to exercise the HTTP API with Node's test runner. Tests cover all six guides, static assets, invalid requests, structured AI responses, fallback behavior and rate limits. Provider calls are mocked.
+Run `npm test` to exercise the HTTP API with Node's test runner. Tests cover all six guides, static assets, invalid requests, structured AI responses, fallback behavior rate limits, budget selection and account isolation. Provider calls are mocked.
 
 See [deployment notes](DEPLOYMENT.md) for hosting and production limits.
 

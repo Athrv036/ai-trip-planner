@@ -64,6 +64,8 @@ test("structured model output is checked and failures are handled", async (t) =>
   let days = [
     {
       title: "Temples",
+      latitude: 35,
+      longitude: 135,
       morning: "Temple",
       afternoon: "Garden",
       evening: "River",
@@ -90,4 +92,78 @@ test("rate limit applies to the planning endpoint", async (t) => {
   const request = await setup(t);
   for (let i = 0; i < 15; i++) assert.equal((await request(input)).status, 200);
   assert.equal((await request(input)).status, 429);
+});
+test("group budget selects affordable tiers or reports minimum", () => {
+  const optimize = require("./public/planner");
+  assert.equal(optimize(input, 350).total, 347);
+  assert.ok(optimize(input, 1).total > 1);
+  assert.ok(
+    optimize({ ...input, duration: 1 }, 100).items.every(
+      ([name]) => name !== "Stay",
+    ),
+  );
+  for (let cap = 120; cap <= 900; cap += 10) {
+    const r = optimize(input, cap);
+    assert.equal(
+      r.total,
+      r.items.reduce((sum, item) => sum + item[2], 0),
+    );
+    assert.ok(r.total <= cap || r.total === optimize(input, 1).total);
+  }
+});
+test("register, isolate trips, revoke sessions and restore trips after login", async (t) => {
+  const server = createApp({ key: "" }).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const request = (route, method = "GET", data, cookie = "", user = "alice") =>
+    fetch(base + "/api/account" + route, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Roamly": "1",
+        "X-Account": user,
+        cookie,
+      },
+      body: JSON.stringify(data),
+    });
+  const alice = { username: "alice", password: "sample long password" };
+  const getCookie = (res) => res.headers.get("set-cookie").split(";")[0];
+  const a = getCookie(await request("/register", "POST", alice));
+  const b = getCookie(
+    await request("/register", "POST", { ...alice, username: "bob" }),
+  );
+  const trip = await (
+    await fetch(base + "/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    })
+  ).json();
+  assert.equal(
+    (await request("/trips", "PUT", { ...trip, id: 1, budget: 350 }, a)).status,
+    200,
+  );
+  assert.equal((await request("/trips/1", "DELETE", undefined, b)).status, 401);
+  assert.deepEqual(
+    (await (await request("/trips/1", "DELETE", undefined, b, "bob")).json())
+      .trips,
+    [],
+  );
+  await request("/logout", "POST", {}, a);
+  assert.equal(
+    (await (await request("", "GET", undefined, a)).json()).username,
+    null,
+  );
+  assert.equal(
+    (
+      await request("/login", "POST", {
+        ...alice,
+        password: "incorrect password",
+      })
+    ).status,
+    401,
+  );
+  const restored = await (await request("/login", "POST", alice)).json();
+  assert.equal(restored.trips[0].budget, 350);
 });
