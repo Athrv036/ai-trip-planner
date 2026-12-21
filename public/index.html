@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Plan one to five days away with curated city guides or AI itineraries. Save your favorite stops and print your trip."
+    />
+    <title>Roamly • AI Trip Planner</title>
+    <link
+      rel="preload"
+      href="/font.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/icons.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <img class="scene" src="/images/lake.webp" alt="" />
+        <header class="wrap">
+          <a href="/" class="brand"><i data-lucide="orbit"></i>Roamly</a>
+          <nav>
+            <a href="#explore">Explore</a
+            ><button id="saved"><i data-lucide="bookmark"></i>My trips</button>
+          </nav>
+          <button class="help" id="help">
+            <i data-lucide="circle-help"></i>How it works
+          </button>
+        </header>
+        <div class="intro wrap">
+          <h1>Where to <em>next?</em></h1>
+          <p>Turn your travel ideas into a day-by-day itinerary in seconds.</p>
+          <form>
+            <div class="destination field">
+              <i data-lucide="map-pin"></i>
+              <label for="destination">Destination</label>
+              <input
+                id="destination"
+                placeholder="Where are you going?"
+                maxlength="80"
+                autocomplete="off"
+                required
+              />
+              <div id="suggestions" hidden></div>
+            </div>
+            <div class="field">
+              <i data-lucide="calendar-days"></i
+              ><label for="duration">Duration</label
+              ><select id="duration"></select
+              ><i data-lucide="chevron-down"></i>
+            </div>
+            <div class="field">
+              <i data-lucide="users"></i><label for="travelers">Travelers</label
+              ><select id="travelers"></select
+              ><i data-lucide="chevron-down"></i>
+            </div>
+            <button class="primary" type="submit">
+              <i data-lucide="sparkles"></i><span>Plan my trip</span>
+            </button>
+          </form>
+          <div id="error" role="alert"></div>
+        </div>
+        <div class="credit wrap">
+          <i data-lucide="map-pin"></i>Lago di Braies, Italy
+        </div>
+      </section>
+      <section class="wrap" id="explore">
+        <div class="section-title">
+          <div>
+            <h2>Popular destinations</h2>
+            <p>Pick a place to start planning your trip.</p>
+          </div>
+          <div class="arrows">
+            <button aria-label="Previous destinations" id="prev">
+              <i data-lucide="arrow-left"></i></button
+            ><button aria-label="Next destinations" id="next">
+              <i data-lucide="arrow-right"></i>
+            </button>
+          </div>
+        </div>
+        <div id="cards"></div>
+      </section>
+    </main>
+    <dialog aria-labelledby="heading">
+      <div class="dialog-header">
+        <h2 id="heading"></h2>
+        <button id="close" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  </body>
+</html>
